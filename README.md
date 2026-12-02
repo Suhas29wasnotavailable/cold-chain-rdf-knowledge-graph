@@ -69,6 +69,46 @@ make all PY=python                 # or run every check CI runs in one go
 | Q9 | CQ7 – last in-range reading before and first after each excursion | 1 row: S101, 10:00 → 11:00 (9.4 °C) → 12:00, so out of range for at most 2 h |
 | Q10 | CQ8 – in-transit reading count, min, max, mean and out-of-range count per shipment | S101: 4 readings, 4.2–9.4 °C, mean 6.18, 1 out of range; S102: 3 readings, −20.4 to −18.7 °C, 0 out of range |
 
+## Asking the graph in plain English (text-to-SPARQL)
+
+[`nl2sparql/`](nl2sparql/) turns a question like *"Did any shipment get too warm while it was on
+the road?"* into a SPARQL query, runs it, and returns the rows. It uses a local LLM (Llama 3 8B
+through Ollama), and the graph does the checking:
+
+1. **Schema grounding.** The prompt carries a description of the vocabulary *generated from the
+   graph*: classes, properties with domain, range and comment, and the codes and labels a question
+   can name. It cannot drift from the data.
+2. **Retrieved examples.** The three most similar benchmark questions, with their gold queries, are
+   shown as few-shot examples, always leave-one-out.
+3. **Execute and repair.** The query is parsed and run with rdflib. A syntax error, an execution
+   error or an empty result goes back to the model with the error, for up to two repairs.
+
+Scored on 24 analyst questions in [`nl2sparql/benchmark.py`](nl2sparql/benchmark.py): 8 lookups,
+8 joins/filters, and 8 that need the dispatch–arrival time window, aggregation or negation. The
+metric is execution accuracy: the result rows must equal those of a hand-written gold query
+([`nl2sparql/results.md`](nl2sparql/results.md)).
+
+| Pipeline | Lookup | Join | Reasoning | All |
+|---|---|---|---|---|
+| No schema, no examples, no repair | 0/8 | 0/8 | 0/8 | 0% |
+| Generated schema | 3/8 | 0/8 | 0/8 | 12% |
+| + 3 retrieved examples | 3/8 | 1/8 | 0/8 | 17% |
+| **+ execution repair (full pipeline)** | **5/8** | **2/8** | **1/8** | **33%** |
+| Schema + repair, no examples | 3/8 | 0/8 | 0/8 | 12% |
+
+Each layer adds accuracy, and the ablation isolates the interaction. Repair alone barely helps
+(12% → 12%), but repair with examples doubles accuracy (17% → 33%): the model needs to have seen the
+graph's idioms (property paths, language-tagged labels) before an error message is actionable. The
+absolute ceiling is the 8-billion-parameter model. Lookups mostly work, while the time-window
+reasoning that makes this graph interesting mostly does not. The harness is model-agnostic
+(`NL2SPARQL_MODEL`), and every model call is cached in `nl2sparql/cache.json`, so the table
+reproduces exactly without a model installed.
+
+```bash
+python -m nl2sparql.evaluate        # writes nl2sparql/results.md
+pytest tests/test_nl2sparql.py      # offline checks of the harness itself
+```
+
 ## Acknowledgements
 - W3C RDF 1.1 Turtle, RDF Schema 1.1, SOSA/SSN; QUDT units vocabulary.
 - AI assistance: Claude (Anthropic) helped draft the model, queries, scripts and report. See report section 8.
