@@ -105,6 +105,7 @@ reasoning that makes this graph interesting mostly does not. The harness is mode
 reproduces exactly without a model installed.
 
 ```bash
+python -m nl2sparql.ask "Which shipment got too warm, and when?"   # one question
 python -m nl2sparql.evaluate        # writes nl2sparql/results.md
 pytest tests/test_nl2sparql.py      # offline checks of the harness itself
 ```
