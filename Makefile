@@ -20,5 +20,11 @@ test:
 figure:  ## regenerate figures/s101_subgraph.png and .svg
 	$(PY) draw_graph.py
 
+ask:  ## ask a question in English, e.g. make ask Q="Which sensor is in container C7?"
+	$(PY) -m nl2sparql.ask "$(Q)"
+
+nl2sparql:  ## re-score the text-to-SPARQL benchmark; writes nl2sparql/results.md
+	$(PY) -m nl2sparql.evaluate
+
 csv:  ## query results as CSV files in out/
 	$(PY) validate.py --csv out
