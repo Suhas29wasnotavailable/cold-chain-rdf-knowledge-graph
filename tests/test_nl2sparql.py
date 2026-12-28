@@ -43,3 +43,12 @@ def test_examples_never_include_the_question_itself():
     system = TextToSparql(load_graph(), Config(examples=3))
     for _, _, question, _ in BENCHMARK:
         assert f"Question: {question}\n```" not in system._examples(question)
+
+
+def test_ask_answers_a_cached_question_offline(capsys):
+    from nl2sparql.ask import main
+
+    # l01 is answered correctly by the full pipeline and its model calls are cached.
+    assert main(["Which carrier transports shipment S101?"]) == 0
+    out = capsys.readouterr().out
+    assert "FrostLine Logistics" in out
