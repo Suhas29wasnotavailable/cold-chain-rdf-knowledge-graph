@@ -25,7 +25,7 @@ An RDF graph with a small RDFS vocabulary for vaccine shipments (S101, S102), re
 | `report/report.html` | 5-page report: problem, CQs, vocabulary, 5 modelling decisions, results and limitations |
 
 ## Tools
-- Python 3.10+ with rdflib 7, owlrl 7, pySHACL and matplotlib (`requirements.txt`)
+- Python 3.11+ (matplotlib 3.11 needs it) with rdflib 7, owlrl 7, pySHACL and matplotlib (`requirements.txt`)
 - Optional: GraphDB Free, for a triple store, RDFS inference and a visual graph; Protégé, for browsing classes and properties
 
 ## Reproduce (command line)
