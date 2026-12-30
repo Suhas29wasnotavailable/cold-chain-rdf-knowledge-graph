@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold-Chain Knowledge Graph</title>
+<meta name="description" content="Run the cold-chain competency queries live against the RDF graph, in your browser.">
+<style>
+  :root {
+    --bg: #f6f7f8; --panel: #fff; --ink: #1a1d21; --muted: #5c636d; --line: #e1e4e8;
+    --accent: #0f6c8c; --accent-ink: #fff; --code: #eff1f3; --ok: #237a4a; --warn: #a15c00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111417; --panel: #191d21; --ink: #e6e8ea; --muted: #9aa2ac; --line: #2b3036;
+      --accent: #5cc3e4; --accent-ink: #0b1a20; --code: #21262b; --ok: #79d39f; --warn: #f2b45a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 16px 64px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+  h1 { font-size: 25px; margin: 0; letter-spacing: -0.01em; }
+  header nav a { color: var(--accent); text-decoration: none; font-weight: 500; margin-left: 16px; }
+  .lede { color: var(--muted); margin: 6px 0 20px; max-width: 780px; }
+  .grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  #queries { list-style: none; margin: 0; padding: 0; }
+  #queries button { all: unset; display: block; width: 100%; padding: 8px 10px; border-radius: 7px; cursor: pointer;
+                    font-size: 13.5px; line-height: 1.4; box-sizing: border-box; }
+  #queries button:hover { background: var(--code); }
+  #queries button[aria-current="true"] { background: var(--accent); color: var(--accent-ink); }
+  #queries .k { font-weight: 700; margin-right: 4px; }
+  figure { margin: 16px 0 0; }
+  figure img { width: 100%; border-radius: 6px; background: #fff; border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .notes { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; white-space: pre-line; }
+  textarea { width: 100%; min-height: 220px; resize: vertical; padding: 12px; border-radius: 8px; border: 1px solid var(--line);
+             background: var(--code); color: var(--ink); font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 0 14px; }
+  #run { font: inherit; font-weight: 600; padding: 8px 18px; border: 0; border-radius: 8px; cursor: pointer;
+         background: var(--accent); color: var(--accent-ink); }
+  #run:disabled { opacity: .55; cursor: progress; }
+  .toggle { font-size: 13.5px; display: flex; gap: 6px; align-items: center; }
+  #status { color: var(--muted); font-size: 13px; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; white-space: nowrap; }
+  .count { font-size: 13px; margin-bottom: 8px; }
+  .count.ok { color: var(--ok); } .count.warn { color: var(--warn); }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; max-width: 780px; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Cold-Chain Shipment Records</h1>
+    <nav><a href="report/report.html">Report</a><a href="https://github.com/Suhas29wasnotavailable/cold-chain-rdf-knowledge-graph">Source on GitHub →</a></nav>
+  </header>
+  <p class="lede">An RDF knowledge graph of vaccine shipments, refrigerated containers, sensors and timed temperature
+    readings, with an RDFS vocabulary. Pick a competency question to run its SPARQL query against the graph live, or
+    edit the query. Everything runs in your browser with rdflib.</p>
+
+  <div class="grid">
+    <aside class="panel">
+      <p class="label">Queries</p>
+      <ul id="queries"></ul>
+      <figure>
+        <a href="figures/s101_subgraph.svg" target="_blank" rel="noopener"><img src="figures/s101_subgraph.svg" alt="Shipment S101 subgraph: container, sensor readings, product and warehouses"></a>
+        <figcaption>Shipment S101's subgraph (opens full size)</figcaption>
+      </figure>
+    </aside>
+
+    <section class="panel">
+      <h2 id="title">Loading…</h2>
+      <p class="notes" id="notes"></p>
+      <textarea id="sparql" spellcheck="false"></textarea>
+      <div class="actions">
+        <button id="run" disabled>Loading graph…</button>
+        <label class="toggle"><input type="checkbox" id="infer"> RDFS inference (owlrl closure)</label>
+        <span id="status">Starting Python in the browser (first load ~15 s)…</span>
+      </div>
+      <div id="result"></div>
+    </section>
+  </div>
+
+  <footer>
+    The graph (<code>cold_chain.ttl</code>, 334 triples) and the queries (<code>queries.rq</code>, with each query's
+    expected answer) are the repository's own files, loaded as-is. Q7 returns rows only with inference on, which is the point
+    of the question. Q8 is a data-quality check and should return no rows.
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+let py, queries = [], prefixes = "", current = 0;
+
+function parseQueries(text) {
+  prefixes = text.split("\n").filter((l) => l.startsWith("PREFIX")).join("\n");
+  return text.split(/^#### /m).slice(1).map((part) => {
+    const lines = part.split("\n");
+    const title = lines[0].trim();
+    const notes = lines.slice(1).filter((l) => l.trim().startsWith("#")).map((l) => l.replace(/^\s*#\s?/, "")).join("\n");
+    const body = lines.slice(1).filter((l) => !l.trim().startsWith("#")).join("\n").trim();
+    return { key: title.split(" ")[0], title, notes, body };
+  });
+}
+
+function select(i) {
+  current = i;
+  const q = queries[i];
+  document.querySelectorAll("#queries button").forEach((b, j) => b.setAttribute("aria-current", String(j === i)));
+  $("title").textContent = q.title;
+  $("notes").textContent = q.notes;
+  $("sparql").value = q.body;
+  $("infer").checked = q.key === "Q7";
+  if (py) run();
+}
+
+function render(res) {
+  if (res.error) { $("result").innerHTML = `<div class="count warn">${esc(res.error)}</div>`; return; }
+  const n = res.rows.length;
+  $("result").innerHTML = `
+    <div class="count ${n ? "ok" : ""}">${n} row${n === 1 ? "" : "s"} · graph of ${res.triples} triples${res.inferred ? " (with inferred)" : ""}</div>
+    ${n ? `<div class="tablewrap"><table><thead><tr>${res.cols.map((c) => `<th>?${esc(c)}</th>`).join("")}</tr></thead>
+      <tbody>${res.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}`;
+}
+
+async function run() {
+  $("run").disabled = true;
+  $("status").textContent = $("infer").checked ? "Computing the RDFS closure and querying…" : "Querying…";
+  await new Promise((r) => setTimeout(r, 20));
+  try {
+    const t0 = performance.now();
+    py.globals.set("q_text", prefixes + "\n" + $("sparql").value);
+    py.globals.set("q_infer", $("infer").checked);
+    render(JSON.parse(py.runPython("query(q_text, q_infer)")));
+    $("status").textContent = `Done in ${Math.round(performance.now() - t0)} ms.`;
+  } catch (e) {
+    $("status").textContent = "Error: " + e.message.split("\n").slice(-2).join(" ");
+  }
+  $("run").disabled = false;
+}
+
+(async () => {
+  try {
+    const [ttl, rq] = await Promise.all(["cold_chain.ttl", "queries.rq"].map((f) => fetch(f).then((r) => {
+      if (!r.ok) throw new Error("could not load " + f); return r.text(); })));
+    queries = parseQueries(rq);
+    queries.forEach((q, i) => {
+      const li = document.createElement("li"), b = document.createElement("button");
+      const [k, ...rest] = q.title.split(" ");
+      b.innerHTML = `<span class="k">${esc(k)}</span>${esc(rest.join(" "))}`;
+      b.onclick = () => select(i);
+      li.appendChild(b); $("queries").appendChild(li);
+    });
+    select(1);
+    py = await loadPyodide();
+    await py.loadPackage("micropip");
+    await py.pyimport("micropip").install(["rdflib==7.6.0", "owlrl==7.6.2"]);
+    py.globals.set("ttl_text", ttl);
+    py.runPython(`
+import json
+import owlrl
+from rdflib import Graph, Literal
+
+G = Graph().parse(data=ttl_text, format="turtle")
+_closure = None
+
+def _inferred():
+    global _closure
+    if _closure is None:
+        _closure = Graph()
+        for t in G:
+            _closure.add(t)
+        for pfx, ns in G.namespaces():
+            _closure.bind(pfx, ns, override=True)
+        owlrl.DeductiveClosure(owlrl.RDFS_Semantics).expand(_closure)
+    return _closure
+
+def _short(term, g):
+    if term is None:
+        return ""
+    if isinstance(term, Literal):
+        return str(term)
+    try:
+        return g.namespace_manager.normalizeUri(term)
+    except Exception:
+        return str(term)
+
+def query(text, infer):
+    g = _inferred() if infer else G
+    try:
+        res = g.query(text)
+    except Exception as exc:
+        return json.dumps({"error": f"{type(exc).__name__}: {exc}"})
+    if res.type == "ASK":
+        return json.dumps({"cols": ["answer"], "rows": [[str(res.askAnswer).lower()]], "triples": len(g), "inferred": infer})
+    cols = [str(v) for v in res.vars]
+    rows = [[_short(row[i], g) for i in range(len(cols))] for row in res]
+    return json.dumps({"cols": cols, "rows": rows, "triples": len(g), "inferred": infer})
+`);
+    $("run").textContent = "Run query";
+    $("run").disabled = false;
+    $("run").onclick = run;
+    $("infer").onchange = run;
+    run();
+  } catch (e) {
+    $("status").textContent = "Could not start: " + e.message;
+  }
+})();
+</script>
+</body>
+</html>

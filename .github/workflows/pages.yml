@@ -1,0 +1,40 @@
+name: Live demo
+
+# Publishes web/index.html to GitHub Pages beside the graph, the queries, the figure and the report.
+# The page loads cold_chain.ttl and queries.rq as-is and runs them with rdflib in the browser
+# (Pyodide), so the demo always answers from the files on main.
+on:
+  push:
+    branches: [main]
+    paths: [web/**, cold_chain.ttl, queries.rq, figures/**, report/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/figures _site/report
+          cp web/index.html cold_chain.ttl queries.rq _site/
+          cp figures/s101_subgraph.svg figures/s101_subgraph.png _site/figures/
+          cp report/report.html _site/report/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

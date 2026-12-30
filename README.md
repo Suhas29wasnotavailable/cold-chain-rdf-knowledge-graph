@@ -2,6 +2,8 @@
 
 [![validate](https://github.com/Suhas29wasnotavailable/cold-chain-rdf-knowledge-graph/actions/workflows/validate.yml/badge.svg)](https://github.com/Suhas29wasnotavailable/cold-chain-rdf-knowledge-graph/actions/workflows/validate.yml)
 
+**[▶ Run the queries live](https://suhas29wasnotavailable.github.io/cold-chain-rdf-knowledge-graph/)**: every competency question runs against the graph in your browser, with an RDFS-inference toggle. The [report](https://suhas29wasnotavailable.github.io/cold-chain-rdf-knowledge-graph/report/report.html) is online too.
+
 **CSE4007 Semantic Web – Option 2: From Case Description to Turtle – Case 2A: Cold-Chain Shipment Records**
 
 An RDF graph with a small RDFS vocabulary for vaccine shipments (S101, S102), refrigerated containers (C7, C8), temperature sensors (T91, T92), timed readings, products (Vaccine-A, Vaccine-B) with permitted temperature ranges, warehouses (Bengaluru-North, Mysuru-Central), a carrier, and dispatch/arrival events. All data is fictional.
@@ -22,6 +24,7 @@ An RDF graph with a small RDFS vocabulary for vaccine shipments (S101, S102), re
 | `tests/` | pytest checks of the actual competency-question answers, and that Q8 catches a deliberately broken range |
 | `draw_graph.py` | Draws the S101 subgraph and checks each drawn edge against the data |
 | `figures/s101_subgraph.png` / `.svg` | Graph figure used in the report |
+| `web/index.html` | The live demo: loads `cold_chain.ttl` and `queries.rq` and runs them with rdflib in the browser. Deployed by `.github/workflows/pages.yml` |
 | `report/report.html` | 5-page report: problem, CQs, vocabulary, 5 modelling decisions, results and limitations |
 
 ## Tools
