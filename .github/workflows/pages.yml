@@ -32,7 +32,7 @@ jobs:
           cp web/index.html cold_chain.ttl queries.rq _site/
           cp figures/s101_subgraph.svg figures/s101_subgraph.png _site/figures/
           cp report/report.html _site/report/
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
