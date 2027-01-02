@@ -52,3 +52,41 @@ def test_ask_answers_a_cached_question_offline(capsys):
     assert main(["Which carrier transports shipment S101?"]) == 0
     out = capsys.readouterr().out
     assert "FrostLine Logistics" in out
+
+
+def test_generated_queries_cannot_reach_the_network():
+    # The queries come from a language model. rdflib sends a SERVICE query to its URL, and can load a
+    # FROM graph from the web, so both are refused before execution.
+    import socket
+    import threading
+
+    import pytest
+
+    from nl2sparql.system import ForbiddenQuery
+
+    requests = []
+    server = socket.socket()
+    server.bind(("127.0.0.1", 0))
+    server.listen(5)
+    port = server.getsockname()[1]
+
+    def serve():
+        while True:
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                return
+            requests.append(conn.recv(200))
+            conn.close()
+
+    threading.Thread(target=serve, daemon=True).start()
+    system = TextToSparql(load_graph(), Config())
+    url = f"http://127.0.0.1:{port}/sparql"
+    for query in (f"SELECT * WHERE {{ SERVICE <{url}> {{ ?s ?p ?o }} }}",
+                  f"SELECT * WHERE {{ ?a ?b ?c OPTIONAL {{ SERVICE SILENT <{url}> {{ ?s ?p ?o }} }} }}",
+                  f"SELECT * FROM <{url}> WHERE {{ ?s ?p ?o }}",
+                  f"SELECT * FROM NAMED <{url}> WHERE {{ GRAPH ?g {{ ?s ?p ?o }} }}"):
+        with pytest.raises(ForbiddenQuery):
+            system.run(query)
+    server.close()
+    assert requests == []
