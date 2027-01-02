@@ -26,8 +26,39 @@ from pathlib import Path
 import rdflib
 from rdflib.namespace import RDF, RDFS
 
+import rdflib.plugins.sparql as rdflib_sparql
+from rdflib.plugins.sparql import prepareQuery
+from rdflib.plugins.sparql.parserutils import CompValue
+
 from nl2sparql.benchmark import BENCHMARK, PREFIXES
 from nl2sparql.llm import complete
+
+# The queries run here are written by a language model, so they must not reach the network: rdflib
+# executes `SERVICE <url>` by sending the query to that URL, and by default loads a graph named in
+# `FROM <url>` from the web.
+rdflib_sparql.SPARQL_LOAD_GRAPHS = False
+
+
+class ForbiddenQuery(ValueError):
+    """A generated query that would read from outside the local graph."""
+
+
+def _uses_service(node) -> bool:
+    if isinstance(node, CompValue):
+        return node.name == "ServiceGraphPattern" or any(_uses_service(v) for v in node.values())
+    if isinstance(node, (list, tuple)):
+        return any(_uses_service(v) for v in node)
+    return False
+
+
+def check_query(query: str):
+    """Parse a generated query and refuse SERVICE and FROM, which would read outside the graph."""
+    prepared = prepareQuery(PREFIXES + query)
+    if _uses_service(prepared.algebra):
+        raise ForbiddenQuery("SERVICE is not allowed: answer from the local graph only")
+    if prepared.algebra.get("datasetClause"):
+        raise ForbiddenQuery("FROM / FROM NAMED is not allowed: answer from the local graph only")
+    return prepared
 
 ROOT = Path(__file__).resolve().parent.parent
 CC = rdflib.Namespace("http://example.org/coldchain/vocab#")
@@ -152,7 +183,7 @@ class TextToSparql:
         return f"\nExamples:\n\n{shots}"
 
     def run(self, query: str) -> list[tuple]:
-        return [tuple(row) for row in self.graph.query(PREFIXES + query)]
+        return [tuple(row) for row in self.graph.query(check_query(query))]
 
     def ask(self, question: str) -> Attempt:
         prompt = PROMPT.format(schema=self.schema, prefixes=PREFIXES,
